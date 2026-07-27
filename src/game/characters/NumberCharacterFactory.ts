@@ -1,0 +1,2 @@
+import Phaser from 'phaser'; import { getNumberCharacterDefinition,type CharacterRole } from './NumberCharacterDefinitions'; import { NumberBlockRenderer } from './NumberBlockRenderer';
+export class NumberCharacterFactory{constructor(private scene:Phaser.Scene){}create(o:{value:number;x:number;y:number;role:CharacterRole}){return NumberBlockRenderer.draw(this.scene,getNumberCharacterDefinition(o.value),'idle',o.role==='player').setPosition(o.x,o.y).setData({value:o.value,role:o.role});}}
