@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "lint": "eslint .",
-    "screenshot": "node tools/capture-screenshot.mjs"
+    "screenshot": "node tools/capture-screenshot.mjs",
+    "preview": "vite preview"
   },
   "dependencies": {
     "phaser": "^3.90.0"

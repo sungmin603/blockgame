@@ -1,14 +1,21 @@
 import Phaser from "phaser";
 import { QuantityMatchChallenge } from "../challenges/QuantityMatchChallenge";
+import { SequenceChallenge } from "../challenges/SequenceChallenge";
+import { MakeTenChallenge } from "../challenges/MakeTenChallenge";
+import { FestivalChallenge } from "../challenges/FestivalChallenge";
 import { Player } from "../entities/Player";
 import { JumpAssist } from "../systems/JumpAssist";
 import { LEVELS } from "../levels/levels";
 import { NumberCharacterFactory } from "../characters/NumberCharacterFactory";
+import { NumberBlockRenderer } from "../characters/NumberBlockRenderer";
+import { getNumberCharacterDefinition } from "../characters/NumberCharacterDefinitions";
 import { drawQuantityFrame } from "../ui/QuantityFrame";
 import { TouchControls } from "../ui/TouchControls";
 import { loadSave, saveProgress } from "../../storage/localStorageAdapter";
 import { unlockAfter } from "../systems/ProgressManager";
 import type { SaveData } from "../../storage/schema";
+import { NUMBER_EVENTS } from "../events/NumberEvents";
+import { NumberEventPresenter } from "../events/NumberEventPresenter";
 const txt = {
   fontFamily: "Arial",
   fontStyle: "bold",
@@ -121,7 +128,7 @@ export class GalleryScene extends Phaser.Scene {
     super("Gallery");
   }
   create() {
-    this.add
+    const heading = this.add
       .text(240, 8, "숫자 갤러리 1–20", { ...txt, fontSize: "20px" })
       .setOrigin(0.5, 0);
     const save = this.registry.get("save") as SaveData,
@@ -130,7 +137,14 @@ export class GalleryScene extends Phaser.Scene {
       const x = 35 + ((n - 1) % 10) * 46,
         y = 70 + Math.floor((n - 1) / 10) * 105,
         open = save.discoveredNumbers.includes(n) || n <= 5;
-      this.add.rectangle(x, y, 41, 84, open ? 0x254f72 : 0x30405a, 0.9);
+      const card = this.add.rectangle(
+        x,
+        y,
+        41,
+        84,
+        open ? 0x254f72 : 0x30405a,
+        0.9,
+      );
       if (open) {
         const c = f.create({ value: n, x, y: y + 18, role: "npc" });
         c.setScale(n > 10 ? 0.58 : 0.7);
@@ -140,6 +154,48 @@ export class GalleryScene extends Phaser.Scene {
             n <= 5 ? "five-frame" : n <= 10 ? "ten-frame" : "double-ten-frame",
           filledStyle: "dot",
         }).setScale(0.34);
+        card.setInteractive({ useHandCursor: true }).on("pointerdown", () => {
+          heading.setText(`${n} 친구 · ${n}개 블록을 차례로 세어봐요!`);
+          this.tweens.add({
+            targets: c,
+            scale: n > 10 ? 0.7 : 0.86,
+            angle: { from: -3, to: 3 },
+            yoyo: true,
+            repeat: 2,
+            duration: 260,
+          });
+          card.setStrokeStyle(3, 0xffe66d);
+          const columns = Math.ceil(Math.sqrt(n));
+          const alternate = NumberBlockRenderer.draw(
+            this,
+            {
+              ...getNumberCharacterDefinition(n),
+              layout: {
+                type: "custom",
+                cells: Array.from({ length: n }, (_, index) => ({
+                  x: index % columns,
+                  y: Math.floor(index / columns),
+                })),
+              },
+            },
+            "happy",
+          )
+            .setPosition(x, y + 18)
+            .setScale(n > 10 ? 0.48 : 0.62)
+            .setAlpha(0);
+          this.tweens.add({
+            targets: alternate,
+            alpha: 1,
+            duration: 350,
+            delay: 500,
+          });
+          c.setAlpha(0.18);
+          this.time.delayedCall(1500, () => {
+            alternate.destroy(true);
+            c.setAlpha(1);
+            card.setStrokeStyle();
+          });
+        });
       } else
         this.add.text(x, y, "?", { ...txt, fontSize: "24px" }).setOrigin(0.5);
     }
@@ -199,6 +255,37 @@ export class GameScene extends Phaser.Scene {
         },
       });
     }
+    if (level.challenge.type === "sequence") {
+      new SequenceChallenge(this, this.player, {
+        sequence: level.challenge.sequence,
+        startX: 470,
+        groundY: 205,
+        onComplete: () => {
+          this.challengeComplete = true;
+        },
+      });
+    }
+    if (level.challenge.type === "make-ten") {
+      new MakeTenChallenge(this, this.player, {
+        pairs: level.challenge.pairs,
+        startX: 430,
+        groundY: 205,
+        onComplete: () => {
+          this.challengeComplete = true;
+        },
+      });
+    }
+    if (level.challenge.type === "festival") {
+      new FestivalChallenge(this, this.player, {
+        values: [11, 12, 16, 18, 20],
+        required: level.challenge.meet,
+        startX: 390,
+        groundY: 205,
+        onComplete: () => {
+          this.challengeComplete = true;
+        },
+      });
+    }
     this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
     level.collectibles.forEach((_, i) => {
       const b = this.physics.add
@@ -212,8 +299,12 @@ export class GameScene extends Phaser.Scene {
           Math.min(20, level.startValue + this.count),
         );
         this.soundTone(330 + this.count * 80);
+        const message =
+          level.challenge.type === "five-and-more"
+            ? `5와 ${this.count}개  →  ${level.startValue + this.count}`
+            : `+ 1   ● ${this.count}`;
         const feedback = this.add
-          .text(this.player.x, this.player.y - 50, `+ 1   ● ${this.count}`, {
+          .text(this.player.x, this.player.y - 50, message, {
             ...txt,
             fontSize: "18px",
           })
@@ -228,7 +319,10 @@ export class GameScene extends Phaser.Scene {
       .setTint(0x6e55ad);
     this.physics.add.overlap(this.player, goal, () => {
       if (
-        level.challenge.type === "quantity-match"
+        level.challenge.type === "quantity-match" ||
+        level.challenge.type === "sequence" ||
+        level.challenge.type === "make-ten" ||
+        level.challenge.type === "festival"
           ? this.challengeComplete
           : this.count >= level.collectibles.length
       )
@@ -358,11 +452,22 @@ export class ResultScene extends Phaser.Scene {
         align: "center",
       })
       .setOrigin(0.5);
-    button(this, 240, 145, "다시 하기", () => this.scene.start("Game", d));
+    const event = NUMBER_EVENTS[(d.stage - 1) % NUMBER_EVENTS.length];
+    NumberEventPresenter.show(this, event, 365, 112);
+    const current = this.registry.get("save") as SaveData;
+    if (!current.viewedNumberEvents.includes(event.id)) {
+      const updated = {
+        ...current,
+        viewedNumberEvents: [...current.viewedNumberEvents, event.id],
+      };
+      this.registry.set("save", updated);
+      saveProgress(updated);
+    }
+    button(this, 150, 145, "다시 하기", () => this.scene.start("Game", d));
     if (d.stage < 6)
-      button(this, 240, 185, "다음 단계", () =>
+      button(this, 150, 185, "다음 단계", () =>
         this.scene.start("Game", { stage: d.stage + 1 }),
       );
-    button(this, 240, 225, "단계 선택", () => this.scene.start("Select"));
+    button(this, 150, 225, "단계 선택", () => this.scene.start("Select"));
   }
 }
