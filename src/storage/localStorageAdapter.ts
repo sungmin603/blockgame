@@ -1,2 +1,17 @@
-import { defaultSave,parseSave,type SaveData } from './schema'; const KEY='block-buddy-save-v2';
-export const loadSave=():SaveData=>{try{return parseSave(JSON.parse(localStorage.getItem(KEY)??'null'));}catch{return defaultSave();}}; export const saveProgress=(d:SaveData)=>localStorage.setItem(KEY,JSON.stringify(d));
+import { defaultSave, parseSave, type SaveData } from "./schema";
+const KEY = "block-buddy-save-v2";
+const BACKUP_KEY = `${KEY}-backup`;
+export const loadSave = (): SaveData => {
+  const raw = localStorage.getItem(KEY);
+  if (raw === null) return defaultSave();
+  try {
+    return parseSave(JSON.parse(raw));
+  } catch {
+    localStorage.setItem(BACKUP_KEY, raw);
+    const fallback = defaultSave();
+    localStorage.setItem(KEY, JSON.stringify(fallback));
+    return fallback;
+  }
+};
+export const saveProgress = (data: SaveData): void =>
+  localStorage.setItem(KEY, JSON.stringify(parseSave(data)));

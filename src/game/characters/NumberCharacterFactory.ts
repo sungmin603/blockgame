@@ -1,2 +1,31 @@
-import Phaser from 'phaser'; import { getNumberCharacterDefinition,type CharacterRole } from './NumberCharacterDefinitions'; import { NumberBlockRenderer } from './NumberBlockRenderer';
-export class NumberCharacterFactory{constructor(private scene:Phaser.Scene){}create(o:{value:number;x:number;y:number;role:CharacterRole}){return NumberBlockRenderer.draw(this.scene,getNumberCharacterDefinition(o.value),'idle',o.role==='player').setPosition(o.x,o.y).setData({value:o.value,role:o.role});}}
+import Phaser from "phaser";
+import {
+  getNumberCharacterDefinition,
+  type CharacterRole,
+  type CharacterState,
+} from "./NumberCharacterDefinitions";
+import { NumberBlockRenderer } from "./NumberBlockRenderer";
+export interface CreateNumberCharacterOptions {
+  value: number;
+  x: number;
+  y: number;
+  role: CharacterRole;
+  state?: CharacterState;
+}
+export class NumberCharacterFactory {
+  constructor(private readonly scene: Phaser.Scene) {}
+  create(options: CreateNumberCharacterOptions): Phaser.GameObjects.Container {
+    return NumberBlockRenderer.draw(
+      this.scene,
+      getNumberCharacterDefinition(options.value),
+      options.state ?? "idle",
+      options.role === "player",
+    )
+      .setPosition(options.x, options.y)
+      .setData({
+        value: options.value,
+        role: options.role,
+        state: options.state ?? "idle",
+      });
+  }
+}

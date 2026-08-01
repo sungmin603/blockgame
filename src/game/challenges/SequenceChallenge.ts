@@ -71,7 +71,7 @@ export class SequenceChallenge {
         targets: friend,
         y: friend.y - 5,
         yoyo: true,
-        repeat: -1,
+        repeat: scene.registry.get("reducedMotion") === true ? 0 : -1,
         delay: index * 100,
         duration: 700,
       });
